@@ -1,259 +1,54 @@
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HOLOCORE X-RAY</title>
-<style>
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: #050b14;
-  color: #8deaff;
-  font-family: Arial, sans-serif;
-  text-align: center;
-}
-header {
-  padding: 20px;
-  letter-spacing: 4px;
-  border-bottom: 1px solid #23536c;
-}
-#viewer {
-  width: 100%;
-  height: 45vh;
-}
-button {
-  background: #10283b;
-  color: #8deaff;
-  border: 1px solid #3989aa;
-  border-radius: 10px;
-  padding: 14px;
-  margin: 4px;
-}
-input[type=range] {
-  width: 85%;
-  accent-color: #00cfff;
-}
-#status {
-  padding: 16px;
-  font-size: 13px;
-}
-#photo {
-  max-width: 90%;
-  max-height: 180px;
-  border-radius: 12px;
-}
-small { color: #83a1b3; }
-</style>
-</head>
-<body>
-
-<header>HOLOCORE X-RAY</header>
-<p>ENGINEERING SYSTEM • V1</p>
-
-<div id="viewer"></div>
-
-<p>CASING TRANSPARENCY</p>
-<input id="opacity" type="range"
- min="0" max="100" value="70">
-
-<div>
-<button onclick="scan()">SCAN</button>
-<button onclick="identify()">IDENTIFY</button>
-<button onclick="xray()">X-RAY</button>
-<button onclick="explode()">EXPLODE</button>
-<button onclick="jarvis()">JARVIS</button>
-<button onclick="reset()">RESET</button>
-</div>
-
-<input type="file" id="camera"
- accept="image/*" capture="environment" hidden>
-
-<img id="photo" alt="Captured object" hidden>
-<div id="status">Drag the model to rotate.</div>
-<small>Demonstration model — not a verified blueprint</small>
-
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOLOCORE V2</title>
+<style>body{margin:0;background:#040b13;color:#8deaff;text-align:center;font:16px Arial}header{padding:20px;letter-spacing:4px}#view{height:48vh}button{padding:12px;margin:4px;background:#10283b;color:#8deaff;border:1px solid #3989aa;border-radius:8px}input{accent-color:#00cfff}img{max-width:90%;max-height:150px}small{color:#a0b6c5}</style></head>
+<body><header>HOLOCORE V2</header><div id="view"></div>
+<p>Transparency <input id="opacity" type="range" value="85"></p>
+<p>Speed <input id="speed" type="range" value="30"></p>
+<button onclick="scan()">SCAN</button><button onclick="xray()">X-RAY</button><button onclick="expanded=!expanded">EXPLODE</button><button onclick="running=!running">START / STOP</button><button onclick="jarvis()">JARVIS</button><button onclick="reset()">RESET</button>
+<input id="file" type="file" accept="image/*" capture="environment" hidden><img id="photo" hidden><p id="status">Drag to rotate.</p><small>Generic educational model; not a repair blueprint or real X-ray.</small>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-
 <script>
-const viewer = document.getElementById("viewer");
-const status = document.getElementById("status");
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x050b14);
-
-const camera = new THREE.PerspectiveCamera(
-  45, viewer.clientWidth / viewer.clientHeight,
-  0.1, 100
-);
-camera.position.set(7, 5, 9);
-camera.lookAt(0, 0, 0);
-
-const renderer = new THREE.WebGLRenderer({
-  antialias: true
-});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(viewer.clientWidth, viewer.clientHeight);
-viewer.appendChild(renderer.domElement);
-renderer.domElement.style.touchAction = "none";
-
-scene.add(new THREE.AmbientLight(0xffffff, 1.5));
-
-const light = new THREE.DirectionalLight(0x9deaff, 3);
-light.position.set(5, 8, 5);
-scene.add(light);
-
-const engine = new THREE.Group();
-scene.add(engine);
-
-const parts = [];
-
-const metal = new THREE.MeshStandardMaterial({
-  color: 0x4897b8,
-  metalness: 0.7,
-  roughness: 0.3
-});
-
-const shell = new THREE.MeshStandardMaterial({
-  color: 0x00bfff,
-  transparent: true,
-  opacity: 0.3,
-  depthWrite: false
-});
-
-function part(geometry, material, x, y, z, offset) {
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set(x, y, z);
-  engine.add(mesh);
-  parts.push({mesh, y, offset});
-  return mesh;
-}
-
-part(new THREE.BoxGeometry(4.6, 2, 2.3),
- shell, 0, 0, 0, 0);
-
-part(new THREE.BoxGeometry(4.6, 0.45, 2.3),
- metal, 0, 1.3, 0, 1.7);
-
-part(new THREE.BoxGeometry(4.2, 0.5, 2),
- metal, 0, -1.3, 0, -1.3);
-
-for(let i = 0; i < 4; i++) {
-  const x = -1.65 + i * 1.1;
-
-  part(new THREE.CylinderGeometry(0.42, 0.42, 0.65, 32),
-   metal, x, 0.35, 0, 0.7);
-
-  part(new THREE.BoxGeometry(0.18, 1.1, 0.18),
-   metal, x, -0.5, 0, -0.4);
-}
-
-const crank = part(
- new THREE.CylinderGeometry(0.18, 0.18, 4.3, 24),
- metal, 0, -0.95, 0, -0.8
-);
-crank.rotation.z = Math.PI / 2;
-
-let expanded = false;
-let dragging = false;
-let lastX = 0;
-let lastY = 0;
-
-renderer.domElement.addEventListener("pointerdown", e => {
-  dragging = true;
-  lastX = e.clientX;
-  lastY = e.clientY;
-  renderer.domElement.setPointerCapture(e.pointerId);
-});
-
-renderer.domElement.addEventListener("pointermove", e => {
-  if (!dragging) return;
-  engine.rotation.y += (e.clientX - lastX) * 0.012;
-  engine.rotation.x += (e.clientY - lastY) * 0.012;
-  lastX = e.clientX;
-  lastY = e.clientY;
-});
-
-renderer.domElement.addEventListener("pointerup", () => {
-  dragging = false;
-});
-
-renderer.domElement.addEventListener("pointercancel", () => {
-  dragging = false;
-});
-
-document.getElementById("opacity").oninput = e => {
-  shell.opacity = 1 - Number(e.target.value) / 100;
-};
-
-function scan() {
-  document.getElementById("camera").click();
-}
-
-document.getElementById("camera").onchange = e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const photo = document.getElementById("photo");
-  if (photo.src.startsWith("blob:")) {
-    URL.revokeObjectURL(photo.src);
-  }
-  photo.src = URL.createObjectURL(file);
-  photo.hidden = false;
-  status.textContent = "Photo captured. AI recognition not connected.";
-};
-
-function identify() {
-  status.textContent =
-   "Demo: generic four-cylinder engine. Photo identification unavailable.";
-}
-
-function xray() {
-  shell.opacity = 0.15;
-  document.getElementById("opacity").value = 85;
-  status.textContent = "X-Ray simulation activated.";
-}
-
-function explode() {
-  expanded = !expanded;
-  status.textContent = expanded
-   ? "Exploded view activated."
-   : "Assembly view activated.";
-}
-
-function jarvis() {
-  const message = "HOLOCORE demonstration online. AI connection pending.";
-  status.textContent = message;
-  if ("speechSynthesis" in window) {
-    const voice = new SpeechSynthesisUtterance(message);
-    voice.lang = "en-GB";
-    speechSynthesis.speak(voice);
-  }
-}
-
-function reset() {
-  expanded = false;
-  engine.rotation.set(0, 0, 0);
-  shell.opacity = 0.3;
-  document.getElementById("opacity").value = 70;
-  status.textContent = "System reset.";
-}
-
-window.addEventListener("resize", () => {
-  camera.aspect = viewer.clientWidth / viewer.clientHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(viewer.clientWidth, viewer.clientHeight);
-});
-
-function animate() {
-  requestAnimationFrame(animate);
-  parts.forEach(p => {
-    const target = p.y + (expanded ? p.offset : 0);
-    p.mesh.position.y += (target - p.mesh.position.y) * 0.09;
-  });
-  renderer.render(scene, camera);
-}
-animate();
-</script>
-</body>
-</html>
+const $=id=>document.getElementById(id), view=$("view");
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x040b13);
+const camera=new THREE.PerspectiveCamera(45,view.clientWidth/view.clientHeight,.1,100);camera.position.set(9,7,12);camera.lookAt(0,0,0);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));view.appendChild(renderer.domElement);
+function resize(){renderer.setSize(view.clientWidth,view.clientHeight);camera.aspect=view.clientWidth/view.clientHeight;camera.updateProjectionMatrix()}resize();addEventListener("resize",resize);
+scene.add(new THREE.HemisphereLight(0xffffff,0x334455,2));const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(5,8,6);scene.add(light);
+const engine=new THREE.Group();scene.add(engine);
+const mat=c=>new THREE.MeshStandardMaterial({color:c,metalness:.5,roughness:.35});
+const steel=mat(0xaabaca),gold=mat(0xcba65d),dark=mat(0x42576a),white=mat(0xeeeeee);
+const shell=new THREE.MeshStandardMaterial({color:0x00bfff,transparent:true,opacity:.15,depthWrite:false});
+function mesh(g,m,x,y,z,p=engine){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o}
+function box(w,h,d,m,x,y,z,p){return mesh(new THREE.BoxGeometry(w,h,d),m,x,y,z,p)}
+function cyl(r,h,m,x,y,z,p){return mesh(new THREE.CylinderGeometry(r,r,h,32),m,x,y,z,p)}
+function ring(r,t,m,x,y,z,p){const o=mesh(new THREE.TorusGeometry(r,t,8,32),m,x,y,z,p);o.rotation.x=Math.PI/2;return o}
+function group(y,p=engine){const g=new THREE.Group();g.position.y=y;p.add(g);return g}
+const head=group(1.6),cover=group(2.8),sump=group(-1.9),crank=group(-1.1);
+box(5.5,2.6,2.5,shell,0,0,0);box(5.5,.55,2.5,shell,0,0,0,head);box(5.5,.4,2.5,shell,0,0,0,cover);box(5.5,.6,2.5,dark,0,0,0,sump);
+cyl(.17,5.8,steel,0,0,0,crank).rotation.z=Math.PI/2;
+cyl(.8,.25,dark,-3,0,0,crank).rotation.z=Math.PI/2;
+const pistons=[],valves=[],cams=[];
+for(let i=0;i<4;i++){const x=-1.95+i*1.3,phase=i===0||i===3?0:Math.PI;
+mesh(new THREE.CylinderGeometry(.56,.56,2.2,32,1,true),shell,x,.2,0);
+const p=group(0);p.position.x=x;cyl(.49,.58,steel,0,0,0,p);for(let j=0;j<3;j++)ring(.49,.025,dark,0,.08+j*.08,0,p);
+const rod=cyl(.09,1,steel,x,0,0);pistons.push({p,rod,x,phase});
+for(const side of [-1,1])cyl(.4,.18,dark,x+side*.23,0,0,crank).rotation.z=Math.PI/2;
+cyl(.13,.46,gold,x,.35*Math.cos(phase),.35*Math.sin(phase),crank).rotation.z=Math.PI/2;
+cyl(.08,.5,white,x,.5,0,head);cyl(.11,.15,steel,x,.2,0,head);
+for(const side of [-1,1]){const v=group(0,head);v.position.set(x,0,side*.38);cyl(.045,.65,steel,0,.15,0,v);cyl(.17,.065,steel,0,-.18,0,v);for(let j=0;j<5;j++)ring(.1,.022,gold,0,.05+j*.08,0,v);valves.push({v,phase:i*Math.PI/2+side})}}
+for(const side of [-1,1]){const c=group(.7,head);c.position.z=side*.65;cyl(.09,5.5,steel,0,0,0,c).rotation.z=Math.PI/2;for(let i=0;i<4;i++)cyl(.19,.2,gold,-1.95+i*1.3,.08,0,c).rotation.z=Math.PI/2;const gear=cyl(.45,.18,gold,2.9,0,0,c);gear.rotation.z=Math.PI/2;for(let j=0;j<20;j++){let a=j*Math.PI/10;box(.2,.12,.12,steel,2.9,.45*Math.cos(a),.45*Math.sin(a),c).rotation.x=a}cams.push(c)}
+let running=false,expanded=false,angle=0,drag=false,lx=0,ly=0;
+const canvas=renderer.domElement;canvas.style.touchAction="none";canvas.onpointerdown=e=>{drag=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)};canvas.onpointermove=e=>{if(drag){engine.rotation.y+=(e.clientX-lx)*.012;engine.rotation.x+=(e.clientY-ly)*.012;lx=e.clientX;ly=e.clientY}};canvas.onpointerup=canvas.onpointercancel=()=>drag=false;
+$("opacity").oninput=e=>shell.opacity=1-e.target.value/100;
+function xray(){shell.opacity=.08;$("opacity").value=92}
+function scan(){$("file").click()}
+$("file").onchange=e=>{const f=e.target.files[0];if(f){const p=$("photo");if(p.src.startsWith("blob:"))URL.revokeObjectURL(p.src);p.src=URL.createObjectURL(f);p.hidden=false;$("status").textContent="Photo captured locally. AI identification not connected."}}
+function jarvis(){const s="HOLOCORE version two online. Educational simulation."; $("status").textContent=s;if("speechSynthesis" in window){const u=new SpeechSynthesisUtterance(s);u.lang="en-GB";speechSynthesis.speak(u)}}
+function reset(){running=expanded=false;angle=0;engine.rotation.set(0,0,0);shell.opacity=.15;$("opacity").value=85}
+const clock=new THREE.Clock(),up=new THREE.Vector3(0,1,0);
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);if(running)angle+=dt*(.5+Number($("speed").value)*.12);crank.rotation.x=angle;
+for(const {p,rod,x,phase} of pistons){const a=angle+phase,z=.35*Math.sin(a),y=-1.1+.35*Math.cos(a),py=y+Math.sqrt(1.6**2-z*z);p.position.y=py+.12;const d=new THREE.Vector3(0,py-y,-z);rod.position.set(x,(py+y)/2,z/2);rod.scale.y=d.length();rod.quaternion.setFromUnitVectors(up,d.normalize())}
+for(const c of cams)c.rotation.x=angle/2;for(const {v,phase} of valves)v.position.y=-.13*Math.max(0,Math.cos(angle/2+phase));
+for(const [g,target] of [[head,expanded?4:1.6],[cover,expanded?5.7:2.8],[sump,expanded?-3.5:-1.9]])g.position.y+=(target-g.position.y)*.09;
+renderer.render(scene,camera)}animate();
+</script></body></html>
