@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOLOCORE V3</title><style>body{margin:0;background:#08121e;color:#a9eaff;font:15px system-ui}header,footer{padding:12px}button{background:#17354a;color:white;border:1px solid #5599bb;padding:10px;margin:3px;border-radius:6px}canvas{display:block}small{display:block}</style></head><body><header><b>HOLOCORE V3 | 2018 Mustang GT 5.0 Coyote</b><small>Original schematic model • not factory CAD or service guidance</small></header><div id="view"></div><footer><button id="run">Start engine</button><button id="xr">X-ray</button><button id="ex">Explode</button><button id="reset">Reset</button><label>Speed <input id="speed" type="range" min="0.2" max="5" step=".1" value="1"></label><small>Drag to rotate • pinch to zoom • schematic motion</small></footer><script type="module">
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOLOCORE V4</title><style>body{margin:0;background:#08121e;color:#a9eaff;font:15px system-ui}header,footer{padding:12px}button{background:#17354a;color:white;border:1px solid #5599bb;padding:10px;margin:3px;border-radius:6px}canvas{display:block}small{display:block}</style></head><body><header><b>HOLOCORE V4 | 2018 Mustang GT 5.0 Coyote</b><small>Exterior reconstruction prototype • approximate geometry, not factory CAD</small></header><div id="view"></div><footer><button id="run">Start engine</button><button id="xr">X-ray</button><button id="ex">Explode</button><button id="reset">Reset</button><label>Speed <input id="speed" type="range" min="0.2" max="5" step=".1" value="1"></label><small>Drag to rotate • pinch to zoom • schematic motion</small></footer><script type="module">
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const scene=new T.Scene();scene.background=new T.Color(0x08121e);
 const camera=new T.PerspectiveCamera(42,1,.1,100);let yaw=.7,pitch=.35,dist=13;
@@ -29,7 +29,32 @@ let rail=cyl(.08,4.4,blue,head,side*.65,.2,0);rail.rotation.x=Math.PI/2;
 let intake=group(root,0,2.05,0,0,1.8,0);shell(1.25,.55,4.3,intake,0,0,0);
 for(let i=0;i<4;i++)for(let s of [-1,1]){let runner=cyl(.16,.85,dark,intake,s*.65,-.15,(i-1.5)*1.12);runner.rotation.z=s*Math.PI/3;}
 let timing=group(root,0,.65,2.5,0,0,1.4);for(let s of [-1,1])for(let x of [.65,1.25]){let gear=cyl(.28,.14,gold,timing,s*x,.85,0);gear.rotation.x=Math.PI/2;}let gear=cyl(.3,.15,gold,timing,0,-.8,0);gear.rotation.x=Math.PI/2;
-let running=false,xray=false,explode=false,t=0;const $=id=>document.getElementById(id);
+
+const black=mat(0x20252a), aluminum=mat(0x90989e), rubber=mat(0x111518);
+function skin(g,m,p,x,y,z){let o=mesh(g,m.clone(),p,x,y,z);shells.push(o);return o;}
+function rounded(w,h,d,r,m,p,x,y,z){
+let sh=new T.Shape();let a=w/2,b=h/2;sh.moveTo(-a+r,-b);sh.lineTo(a-r,-b);sh.quadraticCurveTo(a,-b,a,-b+r);sh.lineTo(a,b-r);sh.quadraticCurveTo(a,b,a-r,b);sh.lineTo(-a+r,b);sh.quadraticCurveTo(-a,b,-a,b-r);sh.lineTo(-a,-b+r);sh.quadraticCurveTo(-a,-b,-a+r,-b);
+let g=new T.ExtrudeGeometry(sh,{depth:d-2*r,bevelEnabled:true,bevelSize:r*.45,bevelThickness:r,bevelSegments:3,steps:1});g.translate(0,0,-(d-2*r)/2);return skin(g,m,p,x,y,z);}
+function tube(points,r,m,p){return skin(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v))),32,r,10,false),m,p,0,0,0);}
+rounded(1.65,.55,4.75,.14,aluminum,root,0,-.98,0);
+for(let i=0;i<9;i++)box(1.48,.07,.09,dark,root,0,-1.28,(i-4)*.47);
+for(let [g] of parts.slice()){if(g.parent===root && Math.abs(g.rotation.z)>.1){
+let side=Math.sign(g.position.x);
+rounded(1.2,1.12,4.7,.15,aluminum,g,0,.5,0);
+for(let i=0;i<5;i++)box(.12,.7,.12,aluminum,g,side*.65,.5,(i-2)*1.05);
+let head=g.children.find(o=>o.isGroup);if(head){rounded(1.5,.64,4.75,.14,aluminum,head,0,.25,0);let cover=head.children.find(o=>o.isGroup);if(cover){rounded(1.6,.48,4.8,.18,black,cover,0,.05,0);for(let i=0;i<4;i++){rounded(.34,.17,.48,.05,dark,cover,0,.36,(i-1.5)*1.12);cyl(.065,.07,steel,cover,.65,.3,(i-1.5)*1.12);}}
+for(let i=0;i<4;i++){let z=(i-1.5)*1.12;tube([[side*.76,.1,z],[side*1.12,-.25,z],[side*1.22,-.65,z*.65],[side*1.05,-1.1,.5]],.115,aluminum,head);}
+}}
+}
+rounded(1.5,.62,4.35,.2,black,intake,0,.12,0);
+for(let i=0;i<8;i++)box(1.25,.065,.09,dark,intake,0,.49,(i-3.5)*.5);
+for(let s of [-1,1])for(let i=0;i<4;i++){let z=(i-1.5)*1.12;tube([[s*.45,.18,z],[s*.85,.03,z],[s*.97,-.3,z],[s*.85,-.55,z]],.19,black,intake);}
+let throttle=skin(new T.CylinderGeometry(.36,.36,.48,32),aluminum,intake,0,.1,2.4);throttle.rotation.x=Math.PI/2;
+let bore=skin(new T.TorusGeometry(.29,.065,12,32),rubber,intake,0,.1,2.66);
+rounded(2.65,2.05,.28,.22,aluminum,timing,0,.1,.19);
+for(let [x,y,r] of [[0,-.8,.44],[-.86,.1,.29],[.86,.1,.32],[.65,-.65,.23]]){let pulley=skin(new T.CylinderGeometry(r,r,.18,32),black,timing,x,y,.43);pulley.rotation.x=Math.PI/2;let hub=cyl(r*.38,.21,steel,timing,x,y,.44);hub.rotation.x=Math.PI/2;}
+tube([[-.86,.1,.48],[-.55,-.8,.48],[0,-1.2,.48],[.65,-.8,.48],[.86,.1,.48],[.45,.42,.48],[-.45,.42,.48],[-.86,.1,.48]],.045,rubber,timing);
+\nlet running=false,xray=false,explode=false,t=0;const $=id=>document.getElementById(id);
 $('run').onclick=()=>{running=!running;$('run').textContent=running?'Stop engine':'Start engine'};
 $('xr').onclick=()=>{xray=!xray;for(let o of shells){o.material.transparent=xray;o.material.opacity=xray?.16:1;o.material.depthWrite=!xray;}};
 $('ex').onclick=()=>{explode=!explode;for(let [g,b,d] of parts)g.position.copy(b).addScaledVector(d,explode?1:0);};
