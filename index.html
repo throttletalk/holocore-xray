@@ -1,13 +1,26 @@
-<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOLOCORE V8</title><style>body{margin:0;background:#08121e;color:#a9eaff;font:15px system-ui}header,footer{padding:12px}button{background:#17354a;color:white;border:1px solid #5599bb;padding:10px;margin:3px;border-radius:6px}canvas{display:block}small{display:block}</style></head><body><header><b>HOLOCORE V8 | 2018 Mustang GT 5.0 Coyote</b><small>Rotating assembly rebuild • approximate geometry, not factory CAD</small></header><div id="view"></div><footer><button id="run">Start engine</button><button id="xr">X-ray</button><button id="inside">Internal view</button><button id="ex">Explode</button><button id="reset">Reset</button><label>Speed <input id="speed" type="range" min="0.2" max="5" step=".1" value="1"></label><small>Drag to rotate • pinch to zoom • slider-crank motion • valve timing illustrative</small></footer><script type="module">
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOLOCORE V9</title><style>body{margin:0;background:#08121e;color:#a9eaff;font:15px system-ui}header,footer{padding:12px}button{background:#17354a;color:white;border:1px solid #5599bb;padding:10px;margin:3px;border-radius:6px}canvas{display:block}small{display:block}</style></head><body><header><b>HOLOCORE V9 | 2018 Mustang GT 5.0 Coyote</b><small>Realistic materials and studio lighting • approximate geometry, not factory CAD</small></header><div id="view"></div><footer><button id="run">Start engine</button><button id="xr">X-ray</button><button id="inside">Internal view</button><button id="ex">Explode</button><button id="reset">Reset</button><label>Speed <input id="speed" type="range" min="0.2" max="5" step=".1" value="1"></label><small>Drag to rotate • pinch to zoom • slider-crank motion • valve timing illustrative</small></footer><script type="module">
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-const scene=new T.Scene();scene.background=new T.Color(0x08121e);
+const scene=new T.Scene();scene.background=new T.Color(0x202328);
 const camera=new T.PerspectiveCamera(42,1,.1,100);let yaw=.7,pitch=.35,dist=13;
-const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;document.querySelector('#view').append(renderer.domElement);
-scene.add(new T.HemisphereLight(0xcdeeff,0x334455,2.2));let light=new T.DirectionalLight(0xffffff,3);light.position.set(5,8,4);scene.add(light);
+const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;document.querySelector('#view').append(renderer.domElement);
+scene.add(new T.HemisphereLight(0xffffff,0x555555,.65));let light=new T.DirectionalLight(0xffffff,3);light.position.set(5,8,4);scene.add(light);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+light.castShadow=true;light.shadow.mapSize.set(1024,1024);
+Object.assign(light.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:.5,far:25});light.shadow.bias=-.0004;
+const studio=new T.Scene();studio.background=new T.Color(0x555555);
+for(const [x,y,z,w,h] of [[-5,3,0,3,7],[4,5,2,5,3],[0,6,-3,7,2]]){
+const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(3,3,3),side:T.DoubleSide}));panel.position.set(x,y,z);panel.lookAt(0,0,0);studio.add(panel);}
+const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(studio,.08).texture;pmrem.dispose();
+const floor=new T.Mesh(new T.PlaneGeometry(200,200),new T.MeshStandardMaterial({color:0x303236,roughness:.9}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.5;floor.receiveShadow=true;scene.add(floor);
+
 const root=new T.Group();scene.add(root);const shells=[],parts=[],pistons=[],cams=[],valves=[],throws=[];
-const mat=(c)=>new T.MeshStandardMaterial({color:c,metalness:.55,roughness:.28});
-const steel=mat(0xb8c5cf),dark=mat(0x34495a),gold=mat(0xc69b48),blue=mat(0x318ac2);
-function mesh(g,m,parent,x=0,y=0,z=0){let o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
+const texCanvas=document.createElement('canvas');texCanvas.width=texCanvas.height=128;
+const ctx=texCanvas.getContext('2d');const pixels=ctx.createImageData(128,128);let seed=47;
+for(let i=0;i<pixels.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;let n=100+(seed>>>25);pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=n;pixels.data[i+3]=255;}ctx.putImageData(pixels,0,0);
+const grain=new T.CanvasTexture(texCanvas);grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.repeat.set(3,3);
+const mat=(c)=>new T.MeshStandardMaterial({color:c,metalness:.72,roughness:.38,bumpMap:grain,bumpScale:.012});
+const steel=mat(0xb8c5cf),dark=mat(0x34495a),gold=mat(0x74777a),blue=mat(0x45494d);
+function mesh(g,m,parent,x=0,y=0,z=0){let o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function box(w,h,d,m,p,x,y,z){return mesh(new T.BoxGeometry(w,h,d),m,p,x,y,z)}
 function cyl(r,h,m,p,x,y,z){return mesh(new T.CylinderGeometry(r,r,h,32),m,p,x,y,z)}
 function shell(w,h,d,p,x,y,z){let o=box(w,h,d,dark.clone(),p,x,y,z);shells.push(o);return o}
@@ -38,7 +51,9 @@ let intake=group(root,0,2.05,0,0,1.8,0);shell(1.25,.55,4.3,intake,0,0,0);
 for(let i=0;i<4;i++)for(let s of [-1,1]){let runner=cyl(.16,.85,dark,intake,s*.65,-.15,(i-1.5)*1.12);runner.rotation.z=s*Math.PI/3;}
 let timing=group(root,0,.65,2.5,0,0,1.4);for(let s of [-1,1])for(let x of [.65,1.25]){let gear=cyl(.28,.14,gold,timing,s*x,.85,0);gear.rotation.x=Math.PI/2;}let gear=cyl(.3,.15,gold,timing,0,-.8,0);gear.rotation.x=Math.PI/2;
 
-const black=mat(0x20252a), aluminum=mat(0x90989e), rubber=mat(0x111518);
+const black=mat(0x202124), aluminum=mat(0xa0a0a0), rubber=mat(0x111214);
+black.metalness=.05;black.roughness=.65;rubber.metalness=0;rubber.roughness=.9;aluminum.roughness=.55;aluminum.bumpScale=.025;
+
 function skin(g,m,p,x,y,z){let o=mesh(g,m.clone(),p,x,y,z);shells.push(o);return o;}
 function rounded(w,h,d,r,m,p,x,y,z){
 let sh=new T.Shape();let a=w/2,b=h/2;sh.moveTo(-a+r,-b);sh.lineTo(a-r,-b);sh.quadraticCurveTo(a,-b,a,-b+r);sh.lineTo(a,b-r);sh.quadraticCurveTo(a,b,a-r,b);sh.lineTo(-a+r,b);sh.quadraticCurveTo(-a,b,-a,b-r);sh.lineTo(-a,-b+r);sh.quadraticCurveTo(-a,-b,-a+r,-b);
@@ -88,6 +103,15 @@ for(let d of throws){
 for(let c of cams){for(let i=0;i<5;i++){let journal=cyl(.13,.12,polished,c,0,0,(i-2)*1.05);journal.rotation.x=Math.PI/2;}}
 let rim=new T.DirectionalLight(0x99cfff,2);rim.position.set(-5,3,-4);scene.add(rim);
 
+// Hex-head fasteners follow the existing exploded and internal views.
+for(const [g] of parts){if(g.parent===root && Math.abs(g.rotation.z)>.1){
+const head=g.children.find(o=>o.isGroup);if(!head)continue;
+const cover=head.children.find(o=>o.isGroup);if(!cover)continue;
+for(let i=0;i<6;i++)for(const x of [-.64,.64]){
+const z=(i-2.5)*.75;
+skin(new T.CylinderGeometry(.085,.085,.035,24),steel,cover,x,.32,z);
+skin(new T.CylinderGeometry(.06,.06,.075,6),steel,cover,x,.36,z);
+}}}
 let internal=false; let running=false,xray=false,explode=false,t=0;const $=id=>document.getElementById(id);
 $('inside').onclick=()=>{internal=!internal;for(let o of shells)o.visible=!internal;$('inside').textContent=internal?'Show exterior':'Internal view';};
 $('run').onclick=()=>{running=!running;$('run').textContent=running?'Stop engine':'Start engine'};
