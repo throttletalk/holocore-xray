@@ -1,11 +1,11 @@
-<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOLOCORE V4</title><style>body{margin:0;background:#08121e;color:#a9eaff;font:15px system-ui}header,footer{padding:12px}button{background:#17354a;color:white;border:1px solid #5599bb;padding:10px;margin:3px;border-radius:6px}canvas{display:block}small{display:block}</style></head><body><header><b>HOLOCORE V5 | 2018 Mustang GT 5.0 Coyote</b><small>Animated internal cutaway prototype • approximate geometry, not factory CAD</small></header><div id="view"></div><footer><button id="run">Start engine</button><button id="xr">X-ray</button><button id="inside">Internal view</button><button id="ex">Explode</button><button id="reset">Reset</button><label>Speed <input id="speed" type="range" min="0.2" max="5" step=".1" value="1"></label><small>Drag to rotate • pinch to zoom • schematic motion</small></footer><script type="module">
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOLOCORE V4</title><style>body{margin:0;background:#08121e;color:#a9eaff;font:15px system-ui}header,footer{padding:12px}button{background:#17354a;color:white;border:1px solid #5599bb;padding:10px;margin:3px;border-radius:6px}canvas{display:block}small{display:block}</style></head><body><header><b>HOLOCORE V6 | 2018 Mustang GT 5.0 Coyote</b><small>Detailed internal reconstruction • illustrative motion, not factory CAD • approximate geometry, not factory CAD</small></header><div id="view"></div><footer><button id="run">Start engine</button><button id="xr">X-ray</button><button id="inside">Internal view</button><button id="ex">Explode</button><button id="reset">Reset</button><label>Speed <input id="speed" type="range" min="0.2" max="5" step=".1" value="1"></label><small>Drag to rotate • pinch to zoom • schematic motion</small></footer><script type="module">
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const scene=new T.Scene();scene.background=new T.Color(0x08121e);
 const camera=new T.PerspectiveCamera(42,1,.1,100);let yaw=.7,pitch=.35,dist=13;
-const renderer=new T.WebGLRenderer({antialias:true});document.querySelector('#view').append(renderer.domElement);
+const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;document.querySelector('#view').append(renderer.domElement);
 scene.add(new T.HemisphereLight(0xcdeeff,0x334455,2.2));let light=new T.DirectionalLight(0xffffff,3);light.position.set(5,8,4);scene.add(light);
 const root=new T.Group();scene.add(root);const shells=[],parts=[],pistons=[],cams=[],valves=[],throws=[];
-const mat=(c)=>new T.MeshStandardMaterial({color:c,metalness:.55,roughness:.35});
+const mat=(c)=>new T.MeshStandardMaterial({color:c,metalness:.55,roughness:.28});
 const steel=mat(0xb8c5cf),dark=mat(0x34495a),gold=mat(0xc69b48),blue=mat(0x318ac2);
 function mesh(g,m,parent,x=0,y=0,z=0){let o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
 function box(w,h,d,m,p,x,y,z){return mesh(new T.BoxGeometry(w,h,d),m,p,x,y,z)}
@@ -54,6 +54,34 @@ let bore=skin(new T.TorusGeometry(.29,.065,12,32),rubber,intake,0,.1,2.66);
 rounded(2.65,2.05,.28,.22,aluminum,timing,0,.1,.19);
 for(let [x,y,r] of [[0,-.8,.44],[-.86,.1,.29],[.86,.1,.32],[.65,-.65,.23]]){let pulley=skin(new T.CylinderGeometry(r,r,.18,32),black,timing,x,y,.43);pulley.rotation.x=Math.PI/2;let hub=cyl(r*.38,.21,steel,timing,x,y,.44);hub.rotation.x=Math.PI/2;}
 tube([[-.86,.1,.48],[-.55,-.8,.48],[0,-1.2,.48],[.65,-.8,.48],[.86,.1,.48],[.45,.42,.48],[-.45,.42,.48],[-.86,.1,.48]],.045,rubber,timing);
+
+
+const polished=mat(0xc5c9ce), forged=mat(0x737e87), ringmat=mat(0x343a40);
+for(let [p,r] of pistons){
+ for(let y of [.105,.045,-.025]){
+  let ring=mesh(new T.TorusGeometry(.389,.013,8,48),ringmat,p,0,y,0);ring.rotation.x=Math.PI/2;
+ }
+ let crown=cyl(.38,.035,polished,p,0,.18,0);
+ for(let x of [-.14,.14])for(let z of [-.14,.14]){
+  let recess=cyl(.075,.009,ringmat,p,x,.201,z);
+ }
+ r.material=forged;r.scale.x=.75;
+ for(let y of [-.39,.39]){
+  let eye=mesh(new T.TorusGeometry(y<0?.19:.105,.055,12,32),forged,r,0,y,0);
+  for(let x of [-.12,.12])if(y<0)cyl(.032,.10,polished,r,x,y,0);
+ }
+}
+for(let [v,cap] of valves){
+ let points=[];for(let j=0;j<=96;j++){let a=j/96*Math.PI*12;points.push(new T.Vector3(.085*Math.cos(a),-.16+j/96*.32,.085*Math.sin(a)));}
+ mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),96,.012,6,false),forged,v,0,0,0);
+ cyl(.10,.025,polished,v,0,.18,0);
+}
+for(let d of throws){
+ d.material=forged;
+ for(let x of [-.19,.19]){let weight=mesh(new T.SphereGeometry(.25,24,12),forged,d,x,0,0);weight.scale.set(1,.35,.8);}
+}
+for(let c of cams){for(let i=0;i<5;i++){let journal=cyl(.13,.12,polished,c,0,0,(i-2)*1.05);journal.rotation.x=Math.PI/2;}}
+let rim=new T.DirectionalLight(0x99cfff,2);rim.position.set(-5,3,-4);scene.add(rim);
 
 let internal=false; let running=false,xray=false,explode=false,t=0;const $=id=>document.getElementById(id);
 $('inside').onclick=()=>{internal=!internal;for(let o of shells)o.visible=!internal;$('inside').textContent=internal?'Show exterior':'Internal view';};
