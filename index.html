@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOLOCORE V9</title><style>body{margin:0;background:#08121e;color:#a9eaff;font:15px system-ui}header,footer{padding:12px}button{background:#17354a;color:white;border:1px solid #5599bb;padding:10px;margin:3px;border-radius:6px}canvas{display:block}small{display:block}</style></head><body><header><b>HOLOCORE V9 | 2018 Mustang GT 5.0 Coyote</b><small>Realistic materials and studio lighting • approximate geometry, not factory CAD</small></header><div id="view"></div><footer><button id="run">Start engine</button><button id="xr">X-ray</button><button id="inside">Internal view</button><button id="ex">Explode</button><button id="reset">Reset</button><label>Speed <input id="speed" type="range" min="0.2" max="5" step=".1" value="1"></label><small>Drag to rotate • pinch to zoom • slider-crank motion • valve timing illustrative</small></footer><script type="module">
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOLOCORE V10</title><style>body{margin:0;background:#08121e;color:#a9eaff;font:15px system-ui}header,footer{padding:12px}button{background:#17354a;color:white;border:1px solid #5599bb;padding:10px;margin:3px;border-radius:6px}canvas{display:block}small{display:block}</style></head><body><header><b>HOLOCORE V10 | 2018 Mustang GT 5.0 Coyote</b><small>Detailed exterior geometry and materials • approximate geometry, not factory CAD</small></header><div id="view"></div><footer><button id="run">Start engine</button><button id="xr">X-ray</button><button id="inside">Internal view</button><button id="ex">Explode</button><button id="reset">Reset</button><label>Speed <input id="speed" type="range" min="0.2" max="5" step=".1" value="1"></label><small>Drag to rotate • pinch to zoom • slider-crank motion • valve timing illustrative</small></footer><script type="module">
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const scene=new T.Scene();scene.background=new T.Color(0x202328);
 const camera=new T.PerspectiveCamera(42,1,.1,100);let yaw=.7,pitch=.35,dist=13;
@@ -112,6 +112,33 @@ const z=(i-2.5)*.75;
 skin(new T.CylinderGeometry(.085,.085,.035,24),steel,cover,x,.32,z);
 skin(new T.CylinderGeometry(.06,.06,.075,6),steel,cover,x,.36,z);
 }}}
+
+const gasket= new T.MeshStandardMaterial({color:0x242424,roughness:.85});
+function flange(w,h,d,p,x,y,z){return rounded(w,h,d,.035,aluminum,p,x,y,z);}
+for(const [g] of parts){if(g.parent!==root||Math.abs(g.rotation.z)<.1)continue;
+const side=Math.sign(g.position.x),head=g.children.find(o=>o.isGroup),cover=head?.children.find(o=>o.isGroup);
+if(!head||!cover)continue;
+rounded(1.53,.065,4.76,.03,gasket,head,0,.59,0);
+for(let i=0;i<4;i++){const z=(i-1.5)*1.12;
+flange(.18,.48,.68,head,side*.79,.06,z);
+for(const dz of [-.24,.24]){const b=skin(new T.CylinderGeometry(.065,.065,.08,6),steel,head,side*.9,.13,z+dz);b.rotation.z=Math.PI/2;}
+rounded(.29,.16,.46,.055,black,cover,0,.46,z);
+rounded(.19,.13,.17,.035,black,cover,side*.22,.45,z);
+tube([[side*.22,.45,z],[side*.43,.45,z],[side*.53,.35,z+.12]],.035,rubber,cover);
+for(let k=0;k<3;k++){const rib=rounded(.12,.48,.07,.025,aluminum,g,side*.64,.5,z+(k-1)*.19);rib.rotation.z=side*.22;}
+}
+tube([[side*.53,.35,-2.1],[side*.53,.35,-.7],[side*.53,.35,.7],[side*.53,.35,2.1]],.065,rubber,cover);
+}
+for(let i=0;i<4;i++){const z=(i-1.5)*1.12;
+for(const side of [-1,1]){rounded(.22,.15,.42,.04,black,intake,side*.68,.43,z);
+tube([[side*.62,.44,z],[side*.8,.31,z],[side*.94,.02,z]],.035,rubber,intake);}
+}
+throttle.geometry.dispose();throttle.geometry=new T.LatheGeometry([new T.Vector2(.29,-.24),new T.Vector2(.36,-.24),new T.Vector2(.36,.24),new T.Vector2(.29,.24),new T.Vector2(.29,-.24)],48);
+const butterfly=skin(new T.CylinderGeometry(.275,.275,.025,40),steel,intake,0,.1,2.46);butterfly.rotation.x=Math.PI/2;butterfly.rotation.z=.3;
+for(const [x,y,r] of [[0,-.8,.44],[-.86,.1,.29],[.86,.1,.32],[.65,-.65,.23]]){
+for(let j=0;j<3;j++)skin(new T.TorusGeometry(r-.018,.013,6,36),rubber,timing,x,y,.37+j*.055);
+for(let j=0;j<5;j++){const a=j*Math.PI*2/5;const bolt=skin(new T.CylinderGeometry(.038,.038,.045,6),steel,timing,x+Math.cos(a)*r*.52,y+Math.sin(a)*r*.52,.55);bolt.rotation.x=Math.PI/2;}
+}
 let internal=false; let running=false,xray=false,explode=false,t=0;const $=id=>document.getElementById(id);
 $('inside').onclick=()=>{internal=!internal;for(let o of shells)o.visible=!internal;$('inside').textContent=internal?'Show exterior':'Internal view';};
 $('run').onclick=()=>{running=!running;$('run').textContent=running?'Stop engine':'Start engine'};
