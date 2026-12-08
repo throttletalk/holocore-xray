@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOLOCORE V4</title><style>body{margin:0;background:#08121e;color:#a9eaff;font:15px system-ui}header,footer{padding:12px}button{background:#17354a;color:white;border:1px solid #5599bb;padding:10px;margin:3px;border-radius:6px}canvas{display:block}small{display:block}</style></head><body><header><b>HOLOCORE V4 | 2018 Mustang GT 5.0 Coyote</b><small>Exterior reconstruction prototype • approximate geometry, not factory CAD</small></header><div id="view"></div><footer><button id="run">Start engine</button><button id="xr">X-ray</button><button id="ex">Explode</button><button id="reset">Reset</button><label>Speed <input id="speed" type="range" min="0.2" max="5" step=".1" value="1"></label><small>Drag to rotate • pinch to zoom • schematic motion</small></footer><script type="module">
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOLOCORE V4</title><style>body{margin:0;background:#08121e;color:#a9eaff;font:15px system-ui}header,footer{padding:12px}button{background:#17354a;color:white;border:1px solid #5599bb;padding:10px;margin:3px;border-radius:6px}canvas{display:block}small{display:block}</style></head><body><header><b>HOLOCORE V4.1 | 2018 Mustang GT 5.0 Coyote</b><small>Exterior reconstruction prototype • approximate geometry, not factory CAD</small></header><div id="view"></div><footer><button id="run">Start engine</button><button id="xr">X-ray</button><button id="ex">Explode</button><button id="reset">Reset</button><label>Speed <input id="speed" type="range" min="0.2" max="5" step=".1" value="1"></label><small>Drag to rotate • pinch to zoom • schematic motion</small></footer><script type="module">
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const scene=new T.Scene();scene.background=new T.Color(0x08121e);
 const camera=new T.PerspectiveCamera(42,1,.1,100);let yaw=.7,pitch=.35,dist=13;
@@ -54,7 +54,8 @@ let bore=skin(new T.TorusGeometry(.29,.065,12,32),rubber,intake,0,.1,2.66);
 rounded(2.65,2.05,.28,.22,aluminum,timing,0,.1,.19);
 for(let [x,y,r] of [[0,-.8,.44],[-.86,.1,.29],[.86,.1,.32],[.65,-.65,.23]]){let pulley=skin(new T.CylinderGeometry(r,r,.18,32),black,timing,x,y,.43);pulley.rotation.x=Math.PI/2;let hub=cyl(r*.38,.21,steel,timing,x,y,.44);hub.rotation.x=Math.PI/2;}
 tube([[-.86,.1,.48],[-.55,-.8,.48],[0,-1.2,.48],[.65,-.8,.48],[.86,.1,.48],[.45,.42,.48],[-.45,.42,.48],[-.86,.1,.48]],.045,rubber,timing);
-\nlet running=false,xray=false,explode=false,t=0;const $=id=>document.getElementById(id);
+
+let running=false,xray=false,explode=false,t=0;const $=id=>document.getElementById(id);
 $('run').onclick=()=>{running=!running;$('run').textContent=running?'Stop engine':'Start engine'};
 $('xr').onclick=()=>{xray=!xray;for(let o of shells){o.material.transparent=xray;o.material.opacity=xray?.16:1;o.material.depthWrite=!xray;}};
 $('ex').onclick=()=>{explode=!explode;for(let [g,b,d] of parts)g.position.copy(b).addScaledVector(d,explode?1:0);};
