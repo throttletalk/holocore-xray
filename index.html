@@ -1,54 +1,40 @@
-<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOLOCORE V2</title>
-<style>body{margin:0;background:#040b13;color:#8deaff;text-align:center;font:16px Arial}header{padding:20px;letter-spacing:4px}#view{height:48vh}button{padding:12px;margin:4px;background:#10283b;color:#8deaff;border:1px solid #3989aa;border-radius:8px}input{accent-color:#00cfff}img{max-width:90%;max-height:150px}small{color:#a0b6c5}</style></head>
-<body><header>HOLOCORE V2</header><div id="view"></div>
-<p>Transparency <input id="opacity" type="range" value="85"></p>
-<p>Speed <input id="speed" type="range" value="30"></p>
-<button onclick="scan()">SCAN</button><button onclick="xray()">X-RAY</button><button onclick="expanded=!expanded">EXPLODE</button><button onclick="running=!running">START / STOP</button><button onclick="jarvis()">JARVIS</button><button onclick="reset()">RESET</button>
-<input id="file" type="file" accept="image/*" capture="environment" hidden><img id="photo" hidden><p id="status">Drag to rotate.</p><small>Generic educational model; not a repair blueprint or real X-ray.</small>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script>
-const $=id=>document.getElementById(id), view=$("view");
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x040b13);
-const camera=new THREE.PerspectiveCamera(45,view.clientWidth/view.clientHeight,.1,100);camera.position.set(9,7,12);camera.lookAt(0,0,0);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));view.appendChild(renderer.domElement);
-function resize(){renderer.setSize(view.clientWidth,view.clientHeight);camera.aspect=view.clientWidth/view.clientHeight;camera.updateProjectionMatrix()}resize();addEventListener("resize",resize);
-scene.add(new THREE.HemisphereLight(0xffffff,0x334455,2));const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(5,8,6);scene.add(light);
-const engine=new THREE.Group();scene.add(engine);
-const mat=c=>new THREE.MeshStandardMaterial({color:c,metalness:.5,roughness:.35});
-const steel=mat(0xaabaca),gold=mat(0xcba65d),dark=mat(0x42576a),white=mat(0xeeeeee);
-const shell=new THREE.MeshStandardMaterial({color:0x00bfff,transparent:true,opacity:.15,depthWrite:false});
-function mesh(g,m,x,y,z,p=engine){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o}
-function box(w,h,d,m,x,y,z,p){return mesh(new THREE.BoxGeometry(w,h,d),m,x,y,z,p)}
-function cyl(r,h,m,x,y,z,p){return mesh(new THREE.CylinderGeometry(r,r,h,32),m,x,y,z,p)}
-function ring(r,t,m,x,y,z,p){const o=mesh(new THREE.TorusGeometry(r,t,8,32),m,x,y,z,p);o.rotation.x=Math.PI/2;return o}
-function group(y,p=engine){const g=new THREE.Group();g.position.y=y;p.add(g);return g}
-const head=group(1.6),cover=group(2.8),sump=group(-1.9),crank=group(-1.1);
-box(5.5,2.6,2.5,shell,0,0,0);box(5.5,.55,2.5,shell,0,0,0,head);box(5.5,.4,2.5,shell,0,0,0,cover);box(5.5,.6,2.5,dark,0,0,0,sump);
-cyl(.17,5.8,steel,0,0,0,crank).rotation.z=Math.PI/2;
-cyl(.8,.25,dark,-3,0,0,crank).rotation.z=Math.PI/2;
-const pistons=[],valves=[],cams=[];
-for(let i=0;i<4;i++){const x=-1.95+i*1.3,phase=i===0||i===3?0:Math.PI;
-mesh(new THREE.CylinderGeometry(.56,.56,2.2,32,1,true),shell,x,.2,0);
-const p=group(0);p.position.x=x;cyl(.49,.58,steel,0,0,0,p);for(let j=0;j<3;j++)ring(.49,.025,dark,0,.08+j*.08,0,p);
-const rod=cyl(.09,1,steel,x,0,0);pistons.push({p,rod,x,phase});
-for(const side of [-1,1])cyl(.4,.18,dark,x+side*.23,0,0,crank).rotation.z=Math.PI/2;
-cyl(.13,.46,gold,x,.35*Math.cos(phase),.35*Math.sin(phase),crank).rotation.z=Math.PI/2;
-cyl(.08,.5,white,x,.5,0,head);cyl(.11,.15,steel,x,.2,0,head);
-for(const side of [-1,1]){const v=group(0,head);v.position.set(x,0,side*.38);cyl(.045,.65,steel,0,.15,0,v);cyl(.17,.065,steel,0,-.18,0,v);for(let j=0;j<5;j++)ring(.1,.022,gold,0,.05+j*.08,0,v);valves.push({v,phase:i*Math.PI/2+side})}}
-for(const side of [-1,1]){const c=group(.7,head);c.position.z=side*.65;cyl(.09,5.5,steel,0,0,0,c).rotation.z=Math.PI/2;for(let i=0;i<4;i++)cyl(.19,.2,gold,-1.95+i*1.3,.08,0,c).rotation.z=Math.PI/2;const gear=cyl(.45,.18,gold,2.9,0,0,c);gear.rotation.z=Math.PI/2;for(let j=0;j<20;j++){let a=j*Math.PI/10;box(.2,.12,.12,steel,2.9,.45*Math.cos(a),.45*Math.sin(a),c).rotation.x=a}cams.push(c)}
-let running=false,expanded=false,angle=0,drag=false,lx=0,ly=0;
-const canvas=renderer.domElement;canvas.style.touchAction="none";canvas.onpointerdown=e=>{drag=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)};canvas.onpointermove=e=>{if(drag){engine.rotation.y+=(e.clientX-lx)*.012;engine.rotation.x+=(e.clientY-ly)*.012;lx=e.clientX;ly=e.clientY}};canvas.onpointerup=canvas.onpointercancel=()=>drag=false;
-$("opacity").oninput=e=>shell.opacity=1-e.target.value/100;
-function xray(){shell.opacity=.08;$("opacity").value=92}
-function scan(){$("file").click()}
-$("file").onchange=e=>{const f=e.target.files[0];if(f){const p=$("photo");if(p.src.startsWith("blob:"))URL.revokeObjectURL(p.src);p.src=URL.createObjectURL(f);p.hidden=false;$("status").textContent="Photo captured locally. AI identification not connected."}}
-function jarvis(){const s="HOLOCORE version two online. Educational simulation."; $("status").textContent=s;if("speechSynthesis" in window){const u=new SpeechSynthesisUtterance(s);u.lang="en-GB";speechSynthesis.speak(u)}}
-function reset(){running=expanded=false;angle=0;engine.rotation.set(0,0,0);shell.opacity=.15;$("opacity").value=85}
-const clock=new THREE.Clock(),up=new THREE.Vector3(0,1,0);
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);if(running)angle+=dt*(.5+Number($("speed").value)*.12);crank.rotation.x=angle;
-for(const {p,rod,x,phase} of pistons){const a=angle+phase,z=.35*Math.sin(a),y=-1.1+.35*Math.cos(a),py=y+Math.sqrt(1.6**2-z*z);p.position.y=py+.12;const d=new THREE.Vector3(0,py-y,-z);rod.position.set(x,(py+y)/2,z/2);rod.scale.y=d.length();rod.quaternion.setFromUnitVectors(up,d.normalize())}
-for(const c of cams)c.rotation.x=angle/2;for(const {v,phase} of valves)v.position.y=-.13*Math.max(0,Math.cos(angle/2+phase));
-for(const [g,target] of [[head,expanded?4:1.6],[cover,expanded?5.7:2.8],[sump,expanded?-3.5:-1.9]])g.position.y+=(target-g.position.y)*.09;
-renderer.render(scene,camera)}animate();
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOLOCORE V3</title><style>body{margin:0;background:#08121e;color:#a9eaff;font:15px system-ui}header,footer{padding:12px}button{background:#17354a;color:white;border:1px solid #5599bb;padding:10px;margin:3px;border-radius:6px}canvas{display:block}small{display:block}</style></head><body><header><b>HOLOCORE V3 | 2018 Mustang GT 5.0 Coyote</b><small>Original schematic model • not factory CAD or service guidance</small></header><div id="view"></div><footer><button id="run">Start engine</button><button id="xr">X-ray</button><button id="ex">Explode</button><button id="reset">Reset</button><label>Speed <input id="speed" type="range" min="0.2" max="5" step=".1" value="1"></label><small>Drag to rotate • pinch to zoom • schematic motion</small></footer><script type="module">
+import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new T.Scene();scene.background=new T.Color(0x08121e);
+const camera=new T.PerspectiveCamera(42,1,.1,100);let yaw=.7,pitch=.35,dist=13;
+const renderer=new T.WebGLRenderer({antialias:true});document.querySelector('#view').append(renderer.domElement);
+scene.add(new T.HemisphereLight(0xcdeeff,0x334455,2.2));let light=new T.DirectionalLight(0xffffff,3);light.position.set(5,8,4);scene.add(light);
+const root=new T.Group();scene.add(root);const shells=[],parts=[],pistons=[],cams=[];
+const mat=(c)=>new T.MeshStandardMaterial({color:c,metalness:.55,roughness:.35});
+const steel=mat(0xb8c5cf),dark=mat(0x34495a),gold=mat(0xc69b48),blue=mat(0x318ac2);
+function mesh(g,m,parent,x=0,y=0,z=0){let o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
+function box(w,h,d,m,p,x,y,z){return mesh(new T.BoxGeometry(w,h,d),m,p,x,y,z)}
+function cyl(r,h,m,p,x,y,z){return mesh(new T.CylinderGeometry(r,r,h,32),m,p,x,y,z)}
+function shell(w,h,d,p,x,y,z){let o=box(w,h,d,dark.clone(),p,x,y,z);shells.push(o);return o}
+function group(p,x,y,z,dx,dy,dz){let g=new T.Group();p.add(g);g.position.set(x,y,z);parts.push([g,g.position.clone(),new T.Vector3(dx,dy,dz)]);return g}
+shell(1.7,.65,4.9,root,0,-.65,0);
+let crank=cyl(.18,4.8,steel,root,0,-.3,0);crank.rotation.x=Math.PI/2;
+for(let i=0;i<4;i++){let z=(i-1.5)*1.12;let disk=cyl(.48,.18,gold,root,0,-.3,z);disk.rotation.x=Math.PI/2;}
+for(let side of [-1,1]){
+let bank=group(root,side*.46,.15,0,side*1.3,.4,0);bank.rotation.z=-side*Math.PI/4;
+shell(1.12,1.1,4.65,bank,0,.55,0);
+let head=group(bank,0,1.25,0,0,1.5,0);shell(1.48,.65,4.65,head,0,.25,0);
+let cover=group(head,0,.85,0,0,.8,0);shell(1.55,.42,4.75,cover,0,0,0);
+for(let i=0;i<4;i++){let z=(i-1.5)*1.12;let piston=cyl(.39,.34,steel,bank,0,.5,z);let rod=box(.12,.85,.15,gold,bank,0,-.05,z);pistons.push([piston,rod,i*Math.PI/2+(side===1?Math.PI/2:0)]);
+for(let a of [-1,1])for(let b of [-1,1]){let v=cyl(.045,.48,steel,head,a*.32,.12,z+b*.19);cyl(.12,.055,steel,head,a*.32,-.13,z+b*.19);}
+}
+for(let x of [-.38,.38]){let cam=new T.Group();head.add(cam);cam.position.set(x,.58,0);let shaft=cyl(.09,4.5,steel,cam,0,0,0);shaft.rotation.x=Math.PI/2;for(let i=0;i<8;i++){let l=mesh(new T.SphereGeometry(.16,16,12),gold,cam,.08,0,(i-3.5)*.53);l.scale.set(1.5,1,.6);}cams.push(cam);}
+let rail=cyl(.08,4.4,blue,head,side*.65,.2,0);rail.rotation.x=Math.PI/2;
+}
+let intake=group(root,0,2.05,0,0,1.8,0);shell(1.25,.55,4.3,intake,0,0,0);
+for(let i=0;i<4;i++)for(let s of [-1,1]){let runner=cyl(.16,.85,dark,intake,s*.65,-.15,(i-1.5)*1.12);runner.rotation.z=s*Math.PI/3;}
+let timing=group(root,0,.65,2.5,0,0,1.4);for(let s of [-1,1])for(let x of [.65,1.25]){let gear=cyl(.28,.14,gold,timing,s*x,.85,0);gear.rotation.x=Math.PI/2;}let gear=cyl(.3,.15,gold,timing,0,-.8,0);gear.rotation.x=Math.PI/2;
+let running=false,xray=false,explode=false,t=0;const $=id=>document.getElementById(id);
+$('run').onclick=()=>{running=!running;$('run').textContent=running?'Stop engine':'Start engine'};
+$('xr').onclick=()=>{xray=!xray;for(let o of shells){o.material.transparent=xray;o.material.opacity=xray?.16:1;o.material.depthWrite=!xray;}};
+$('ex').onclick=()=>{explode=!explode;for(let [g,b,d] of parts)g.position.copy(b).addScaledVector(d,explode?1:0);};
+$('reset').onclick=()=>{if(xray)$('xr').click();if(explode)$('ex').click();if(running)$('run').click();yaw=.7;pitch=.35;dist=13;t=0;};
+const el=renderer.domElement;el.style.touchAction='none';let pts=new Map();el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);};el.onpointermove=e=>{if(!pts.has(e.pointerId))return;let old=pts.get(e.pointerId);if(pts.size===1){yaw-=(e.clientX-old[0])*.009;pitch=Math.max(-1.3,Math.min(1.3,pitch+(e.clientY-old[1])*.009));}else{let other=[...pts.entries()].find(a=>a[0]!==e.pointerId)[1];dist=Math.max(5,Math.min(25,dist*Math.hypot(old[0]-other[0],old[1]-other[1])/Math.max(1,Math.hypot(e.clientX-other[0],e.clientY-other[1]))));}pts.set(e.pointerId,[e.clientX,e.clientY]);};el.onpointerup=el.onpointercancel=e=>pts.delete(e.pointerId);
+function resize(){let w=innerWidth,h=Math.max(260,innerHeight-220);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}window.addEventListener('resize',resize);resize();
+let last=performance.now();function frame(now){let dt=Math.min(.05,(now-last)/1000);last=now;if(running)t+=dt*Number($('speed').value)*5;for(let [p,r,phase] of pistons){let d=.22*Math.cos(t+phase);p.position.y=.5+d;r.position.y=-.05+d*.5;}for(let c of cams)c.rotation.z=t/2;crank.rotation.y=t;camera.position.set(dist*Math.cos(pitch)*Math.sin(yaw),1+dist*Math.sin(pitch),dist*Math.cos(pitch)*Math.cos(yaw));camera.lookAt(0,.8,0);renderer.render(scene,camera);requestAnimationFrame(frame);}requestAnimationFrame(frame);
 </script></body></html>
